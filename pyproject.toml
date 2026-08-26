@@ -1,0 +1,20 @@
+[project]
+name = "analytics-api"
+version = "0.1.0"
+description = "Analytics API microservice (FastAPI + SQLModel + TimescaleDB)"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi==0.115.11",
+    "uvicorn",
+    "gunicorn",
+    "sqlmodel",
+    "pydantic",
+    "sqlalchemy",
+    "timescaledb",
+    "requests",
+    "python-decouple",
+    "psycopg[binary]",
+]
+
+[tool.uv]
+package = false

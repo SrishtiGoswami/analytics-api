@@ -1,64 +1,60 @@
-# 1 - Download & Install Python 3
+# 1 - Base Python image (kept identical to before, for parity with local dev)
 FROM python:3.13.2-slim-bullseye
 
-# setup linux os packages
+# 2 - Bring in the uv binary itself (Astral publishes it as a standalone static
+#     binary, so we just copy it out of their image rather than pip-installing it)
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
-# 2 - Create Virtual Environment
-# 3 - Install Python Packages - `pip install <package-name>`
-# 4 - FastAPI Hello World
-
-
-# Create a virtual environment
-RUN python -m venv /opt/venv
-
-# Set the virtual environment as the current location
-ENV PATH=/opt/venv/bin:$PATH
-
-# Upgrade pip
-RUN pip install --upgrade pip
+# uv-specific settings:
+# - never let uv try to download its own Python (the base image already has 3.13.2)
+# - copy packages into place instead of hardlinking (safer across Docker layers/caches)
+# - compile .pyc files at build time, not on first request, for faster cold starts
+# - create the managed venv at /opt/venv (same role /opt/venv played before with plain venv)
+ENV UV_PYTHON_DOWNLOADS=never \
+    UV_LINK_MODE=copy \
+    UV_COMPILE_BYTECODE=1 \
+    UV_PROJECT_ENVIRONMENT=/opt/venv
 
 # Set Python-related environment variables
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
-# Install os dependencies for our mini vm
+# Put the uv-managed venv on PATH so `uvicorn`, `gunicorn`, etc. just work,
+# with no activation step and no `uv run` prefix needed anywhere downstream
+ENV PATH="/opt/venv/bin:$PATH"
+
+# Install os dependencies actually required by this project's packages
+# (libjpeg-dev/libcairo2 from the original template were unused here - trimmed)
 RUN apt-get update && apt-get install -y \
-    # for postgres
+    # for postgres (psycopg)
     libpq-dev \
-    # for Pillow
-    libjpeg-dev \
-    # for CairoSVG
-    libcairo2 \
-    # other
+    # needed to build a couple of native wheels
     gcc \
     && rm -rf /var/lib/apt/lists/*
 
-# Create the mini vm's code directory
-RUN mkdir -p /code
-
-# Set the working directory to that same code directory
+# Create the mini vm's code directory and make it the working directory
 WORKDIR /code
 
-# Copy the requirements file into the container
-COPY requirements.txt /tmp/requirements.txt
+# --- Dependency layer -------------------------------------------------------
+# Copy ONLY the lockfile + project manifest first, and install from them.
+# This layer is only invalidated when a dependency actually changes -
+# editing application code below will never force a reinstall.
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-install-project
 
-# copy the project code into the container's working directory
+# --- Source layer ------------------------------------------------------------
+# Now bring in the actual application code.
 COPY ./src /code
-
-# Install the Python project requirements
-RUN pip install -r /tmp/requirements.txt
-
+RUN uv sync --frozen
 
 # make the bash script executable
 COPY ./boot/docker-run.sh /opt/run.sh
 RUN chmod +x /opt/run.sh
 
-# Clean up apt cache to reduce image size
-RUN apt-get remove --purge -y \
-    && apt-get autoremove -y \
+# Clean up build-time-only packages to reduce final image size
+RUN apt-get purge -y --auto-remove gcc \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-# Run the FastAPI project via the runtime script
-# when the container starts
+# Run the FastAPI project via the runtime script when the container starts
 CMD ["/opt/run.sh"]

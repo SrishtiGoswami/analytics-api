@@ -6,20 +6,20 @@ A scalable, high-performance API designed to track, store, and analyze event dat
 
 *Original project structure inspired by [Coding for Entrepreneurs](https://github.com/codingforentrepreneurs/analytics-api)[cite: 2].*
 
-## ✨ Features
+## Features
 * **Fast API Endpoints:** Built with [FastAPI](https://fastapi.tiangolo.com/) for asynchronous, high-speed request handling and automatic interactive documentation.
 * **Data Modeling:** Utilizes [SQLModel](https://sqlmodel.tiangolo.com/) for intuitive, type-safe database interactions and seamless SQLAlchemy integration.
 * **Lightning-Fast Package Management:** Powered by `uv` for near-instant virtual environment creation, deterministic dependency resolution, and rapid syncing[cite: 2].
 * **Database Migrations (WIP):** Configured with Alembic to handle schema changes and data migrations safely over time[cite: 2].
 
-## 🛠 Tech Stack
+## Tech Stack
 * **Language:** Python 3.13+
 * **Framework:** FastAPI
 * **ORM:** SQLModel / SQLAlchemy
 * **Package Manager:** `uv`
 * **Migrations:** Alembic
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
 * Python 3.13 or higher installed.
